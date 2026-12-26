@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="hy">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PS Club Manager</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 14px; }
+    h1 { margin: 0 0 12px; font-size: 20px; }
+    .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    input, button { padding: 10px 12px; border-radius: 10px; border: 0; font-size: 14px; }
+    input { background: #1e293b; color: #fff; flex: 1; min-width: 140px; }
+    button { cursor: pointer; font-weight: 600; background: #2563eb; color: #fff; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 14px; padding: 14px; }
+    .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .name { font-weight: 700; font-size: 16px; }
+    .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #0f172a; color: #94a3b8; }
+    .badge.on { background: #14532d; color: #86efac; }
+    .time { font-size: 28px; font-weight: 800; margin: 8px 0; font-variant-numeric: tabular-nums; }
+    .cost { color: #38bdf8; font-weight: 700; margin-bottom: 10px; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .start { background: #16a34a; }
+    .stop { background: #dc2626; }
+    .reset { background: #475569; }
+    .del { background: transparent; color: #f87171; border: 1px solid #7f1d1d; }
+  </style>
+</head>
+<body>
+  <h1>PS Club Manager</h1>
+
+  <div class="bar">
+    <input id="stationName" placeholder="Սեղան / Սենյակ (օր. PS5 - 1)" />
+    <input id="rateInput" type="number" value="1000" placeholder="Դրամ / ժամ" style="max-width:130px" />
+    <button onclick="addStation()">+ Ավելացնել</button>
+  </div>
+
+  <div id="grid" class="grid"></div>
+
+  <script>
+    const KEY = "ps_club_stations_v1";
+    let stations = JSON.parse(localStorage.getItem(KEY) || "[]");
+
+    if (stations.length === 0) {
+      stations = [
+        { id: 1, name: "PS5 - 1", rate: 1000, elapsedMs: 0, running: false, lastTick: null },
+        { id: 2, name: "PS5 - 2", rate: 1000, elapsedMs: 0, running: false, lastTick: null },
+        { id: 3, name: "VIP Room", rate: 2000, elapsedMs: 0, running: false, lastTick: null }
+      ];
+      save();
+    }
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(stations));
+    }
+
+    function addStation() {
+      const nameEl = document.getElementById("stationName");
+      const rateEl = document.getElementById("rateInput");
+      const name = nameEl.value.trim();
+      const rate = Math.max(0, Number(rateEl.value) || 1000);
+      if (!name) return;
+      stations.push({ id: Date.now(), name, rate, elapsedMs: 0, running: false, lastTick: null });
+      nameEl.value = "";
+      save();
+      render();
+    }
+
+    function toggle(id) {
+      const now = Date.now();
+      const s = stations.find(x => x.id === id);
+      if (!s) return;
+      if (s.running) {
+        s.elapsedMs += now - (s.lastTick || now);
+        s.running = false;
+        s.lastTick = null;
+      } else {
+        s.running = true;
+        s.lastTick = now;
+      }
+      save();
+      render();
+    }
+
+    function resetStation(id) {
+      const s = stations.find(x => x.id === id);
+      if (!s) return;
+      s.elapsedMs = 0;
+      s.running = false;
+      s.lastTick = null;
+      save();
+      render();
+    }
+
+    function removeStation(id) {
+      stations = stations.filter(x => x.id !== id);
+      save();
+      render();
+    }
+
+    function fmtTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function render() {
+      const now = Date.now();
+      const grid = document.getElementById("grid");
+      grid.innerHTML = stations.map(s => {
+        const currentMs = s.elapsedMs + (s.running && s.lastTick ? now - s.lastTick : 0);
+        const amount = Math.round((currentMs / 3600000) * s.rate);
+        return `
+          <div class="card">
+            <div class="top">
+              <span class="name">${s.name}</span>
+              <span class="badge ${s.running ? "on" : ""}">${s.running ? "Ակտիվ" : "Կանգնած"}</span>
+            </div>
+            <div class="time">${fmtTime(currentMs)}</div>
+            <div class="cost">${amount.toLocaleString()} AMD (${s.rate} / ժ)</div>
+            <div class="actions">
+              <button class="${s.running ? "stop" : "start"}" onclick="toggle(${s.id})">${s.running ? "Կանգնեցնել" : "Սկսել"}</button>
+              <button class="reset" onclick="resetStation(${s.id})">Զրոյացնել</button>
+              <button class="del" onclick="removeStation(${s.id})">Ջնջել</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    setInterval(render, 1000);
+    render();
+  </script>
+</body>
+</html>

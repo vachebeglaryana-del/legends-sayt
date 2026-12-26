@@ -7,8 +7,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
-    private static final String APP_URL = "https://YOUR-SITE-URL-HERE";
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -22,6 +20,6 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         setContentView(webView);
 
-        webView.loadUrl(APP_URL);
+        webView.loadUrl("file:///android_asset/index.html");
     }
 }
